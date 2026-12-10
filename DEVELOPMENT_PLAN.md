@@ -90,7 +90,7 @@ The initial broker runs in one application process. Live delivery is best effort
 
 ## Phase 6 — CI/CD and portfolio handoff
 
-- [ ] Add GitHub Actions to test the project and build the container image. Document the architecture, local setup, API examples, and how to run tests in the README.
+- [x] Add GitHub Actions to run Java 25 tests and packaging, save test reports, and build the Docker image. The first [GitHub Actions run](https://github.com/ALFHAvn/discord-clone/actions/runs/48496384198) passed every step. The README documents the architecture, local setup, API examples, test commands, and a two-account demo flow.
 - [ ] If deployment is useful, choose a host, configure its secrets and PostgreSQL, and verify the deployed API with dummy accounts.
 
 **Done when** GitHub Actions runs the build and tests and a reviewer can reproduce the documented demo.
