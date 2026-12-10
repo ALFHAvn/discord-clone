@@ -76,7 +76,7 @@ The initial broker runs in one application process. Live delivery is best effort
 
 ## Phase 4 — Automated tests
 
-- [ ] Use JUnit 5 and Mockito for focused service tests. Add controller tests for request validation and HTTP responses.
+- [x] Keep focused JUnit and Mockito service tests alongside controller validation and response tests. Added coverage for duplicate database errors and deletion guards that preserve server owners, message authors, and their memberships. All six UserService tests passed.
 - [ ] Use PostgreSQL Testcontainers for integration tests that exercise JPA mappings, database constraints, and key request flows. Give tests a disposable database so they can run independently of the developer's local data.
 
 **Done when** `.\mvnw.cmd test` verifies the main API and authorization behavior with documented prerequisites.
