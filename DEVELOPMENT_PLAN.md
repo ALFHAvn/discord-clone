@@ -97,7 +97,7 @@ The initial broker runs in one application process. Live delivery is best effort
 
 ## Phase 7 — Stretch work
 
-- [ ] Add server moderator roles. Owners assign `MEMBER` or `MODERATOR` to other members. Moderators manage channels and delete messages, while owners manage the server, memberships, and roles. Verify migration of existing memberships, blocked self-promotion, owner protection, moderator permissions, and demotion with the same JWT before completing this feature.
+- [x] Add server moderator roles as the stretch feature. Owners assign `MEMBER` or `MODERATOR` to other members. Moderators manage channels and delete messages, while owners manage the server, memberships, and roles. All 51 tests passed, including migration of existing memberships, blocked self-promotion, owner protection, server-scoped permissions, and demotion with the same JWT. The [GitHub Actions run](https://github.com/ALFHAvn/discord-clone/actions/runs/48573607160) also passed tests, packaging, and Docker image build.
 
 ## How to work through the plan
 
