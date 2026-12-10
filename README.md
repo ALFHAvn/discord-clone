@@ -2,6 +2,32 @@
 
 A Java and Spring Boot backend for a Discord-like app. The current API provides a health check and endpoints to manage users, servers, text channels, and messages. See [the development plan](DEVELOPMENT_PLAN.md) for the roadmap.
 
+## Architecture
+
+The project uses Java 25, Spring Boot 4.1.1, PostgreSQL 17, and Maven. Code is grouped by feature under `com.alfha.discord_clone`. Each REST request passes through a controller for HTTP handling, a service for business rules, and a Spring Data JPA repository for database access. Controllers return DTOs that define the API response fields.
+
+Users own servers and join them through `server_members`. Servers contain text channels, and channels contain messages linked to their authors. PostgreSQL enforces unique usernames, emails, and memberships, as well as the foreign keys between these records. Flyway manages schema changes.
+
+Spring Security validates JWTs and enforces account ownership and server membership. STOMP clients use the same message service as REST clients. After the database transaction commits, an application event broadcasts the saved message to authorized subscribers.
+
+## Continuous integration
+
+The [Build and test workflow](https://github.com/ALFHAvn/discord-clone/actions/workflows/ci.yml) runs on pushes to `main` and `codex/**` branches, and on pull requests to `main`. It installs Java 25, runs `./mvnw verify` with PostgreSQL Testcontainers, saves test reports for seven days, and builds the Docker image after the tests pass.
+
+The runner creates the test databases and JWT configuration automatically. After a run, open its `test-reports` artifact to inspect the test results. The image is built on the runner. Deployment is an optional later step in the development plan.
+
+## Demo flow
+
+Start the app using the Docker Compose instructions below, then use Postman for the following sequence.
+
+1. Check `GET /health` and register two dummy accounts through `POST /api/auth/register`.
+2. Log in to each account through `POST /api/auth/login` and keep a separate bearer token for each.
+3. With the first account, create a server and a text channel. Add the second account using the server membership endpoint.
+4. With the second account, post a message and fetch the channel history. Try renaming the server to check that the API returns `403`.
+5. Connect two STOMP clients, subscribe to the channel topic, and send a message. Both clients should receive it, and the message should appear in REST history after reconnecting.
+
+The sections below provide the request bodies, endpoint paths, and STOMP destinations for these steps.
+
 ## Run tests
 
 Install JDK 25 and start Docker Desktop with Linux containers enabled. From the repository root, run the full suite.
