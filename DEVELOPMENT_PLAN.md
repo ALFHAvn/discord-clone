@@ -83,7 +83,7 @@ The initial broker runs in one application process. Live delivery is best effort
 
 ## Phase 5 — Docker and database setup
 
-- [ ] Add a Dockerfile and Docker Compose configuration for the app and PostgreSQL. Document startup, shutdown, and the environment variables needed for local use.
+- [x] Add a Java 25 Dockerfile and Compose setup for the app and PostgreSQL 17. Document startup, shutdown, and local environment variables. A container smoke check verified the non-root runtime, registration, login, server/channel/message creation, and message persistence after both containers were recreated.
 - [ ] Before deploying to a persistent environment, move schema changes from `ddl-auto=update` to versioned migrations with Flyway or Liquibase. Verify migrations on a fresh database and an existing development database with disposable data.
 
 **Done when** a fresh checkout can start the app and database with Docker Compose and complete the documented smoke check.

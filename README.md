@@ -18,6 +18,41 @@ The suite checks REST authentication and access rules, real WebSocket clients, J
 .\mvnw.cmd '-Dtest=*ControllerTest,UserServiceTest' test
 ```
 
+## Run with Docker Compose
+
+Start Docker Desktop with Linux containers enabled. Copy the example configuration and fill in a local database password and JWT signing key.
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Set `DISCORD_DB_PASSWORD` in `.env` to a password for this Docker database. Generate `DISCORD_JWT_SECRET` with the command below and put the result in `.env`.
+
+```powershell
+$jwtKey = [byte[]]::new(32)
+$random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $random.GetBytes($jwtKey) } finally { $random.Dispose() }
+[Convert]::ToBase64String($jwtKey)
+Remove-Variable jwtKey,random
+```
+
+Run the app and PostgreSQL from the repository root.
+
+```powershell
+docker compose up --build -d
+docker compose logs -f app
+```
+
+The first build downloads Java 25 and Maven dependencies. The Dockerfile packages the app, and the full test suite runs separately with `.\mvnw.cmd test`. Compose waits for PostgreSQL's health check before starting the app. Once the app reports that it has started, check it with the command below. Press Ctrl+C to leave the log viewer.
+
+```powershell
+Invoke-RestMethod http://localhost:8080/health
+```
+
+The response should be `Backend is alive!`. Continue with the registration and login steps below, then create a server, channel, and message. Set `DISCORD_HTTP_PORT` in `.env` if port 8080 is already used, and use that port in the API URLs.
+
+Stop the containers with `docker compose down`. The named PostgreSQL volume keeps the data for the next startup. Keep the database password consistent with the value used when that volume was created. Shell environment variables override values in `.env`.
+
 ## Run locally on Windows
 
 Install JDK 25 and PostgreSQL 17, then start PostgreSQL. The app connects to `localhost:5432` using the `discord_clone` database and the `discord_user` role. If you already have that database and role, skip the creation commands below.

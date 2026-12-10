@@ -1,0 +1,31 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${DISCORD_HTTP_PORT:-8080}:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/discord_clone
+      SPRING_DATASOURCE_USERNAME: discord_user
+      DISCORD_DB_PASSWORD: ${DISCORD_DB_PASSWORD:?Set DISCORD_DB_PASSWORD}
+      DISCORD_JWT_SECRET: ${DISCORD_JWT_SECRET:?Set DISCORD_JWT_SECRET}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: discord_clone
+      POSTGRES_USER: discord_user
+      POSTGRES_PASSWORD: ${DISCORD_DB_PASSWORD:?Set DISCORD_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U discord_user -d discord_clone"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres_data:
