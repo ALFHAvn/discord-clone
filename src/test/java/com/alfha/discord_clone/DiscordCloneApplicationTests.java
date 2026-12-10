@@ -26,6 +26,8 @@ import java.util.UUID;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -99,6 +101,101 @@ class DiscordCloneApplicationTests {
 
         mockMvc.perform(get("/api/users").header(HttpHeaders.AUTHORIZATION, "Bearer " + expired))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void enforcesOwnershipMembershipAndProfilePrivacyBetweenTwoAccounts() throws Exception {
+        String ownerToken = login(registerUser());
+        String memberToken = login(registerUser());
+        long ownerId = Long.parseLong(jwtDecoder.decode(ownerToken).getSubject());
+        long memberId = Long.parseLong(jwtDecoder.decode(memberToken).getSubject());
+        String ownerHeader = "Bearer " + ownerToken;
+        String memberHeader = "Bearer " + memberToken;
+
+        mockMvc.perform(get("/api/users/{id}", ownerId).header(HttpHeaders.AUTHORIZATION, memberHeader))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/users/{id}", ownerId).header(HttpHeaders.AUTHORIZATION, memberHeader)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"stolen\",\"email\":\"stolen@example.test\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/users/{id}", ownerId).header(HttpHeaders.AUTHORIZATION, memberHeader))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/users").header(HttpHeaders.AUTHORIZATION, memberHeader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(memberId));
+
+        String serverBody = mockMvc.perform(post("/api/servers").header(HttpHeaders.AUTHORIZATION, ownerHeader)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Private Group\",\"ownerId\":%d}".formatted(memberId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.ownerId").value(ownerId))
+                .andReturn().getResponse().getContentAsString();
+        long serverId = ((Number) JsonPath.read(serverBody, "$.id")).longValue();
+        String serverPath = "/api/servers/" + serverId;
+        mockMvc.perform(get("/api/servers").header(HttpHeaders.AUTHORIZATION, memberHeader))
+                .andExpect(content().json("[]"));
+        for (String path : new String[]{serverPath, serverPath + "/members", serverPath + "/channels"}) {
+            mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, memberHeader))
+                    .andExpect(status().isForbidden());
+        }
+        mockMvc.perform(post(serverPath + "/members").header(HttpHeaders.AUTHORIZATION, memberHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":%d}".formatted(memberId)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(serverPath + "/members").header(HttpHeaders.AUTHORIZATION, ownerHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":%d}".formatted(memberId)))
+                .andExpect(status().isCreated());
+
+        String channelBody = mockMvc.perform(post(serverPath + "/channels").header(HttpHeaders.AUTHORIZATION, ownerHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"general\",\"type\":\"TEXT\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long channelId = ((Number) JsonPath.read(channelBody, "$.id")).longValue();
+        String channelPath = serverPath + "/channels/" + channelId;
+        String messagesPath = channelPath + "/messages";
+
+        mockMvc.perform(put(serverPath).header(HttpHeaders.AUTHORIZATION, memberHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"changed\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(serverPath).header(HttpHeaders.AUTHORIZATION, memberHeader))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(serverPath + "/channels").header(HttpHeaders.AUTHORIZATION, memberHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"extra\",\"type\":\"TEXT\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put(channelPath).header(HttpHeaders.AUTHORIZATION, memberHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"changed\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(channelPath).header(HttpHeaders.AUTHORIZATION, memberHeader))
+                .andExpect(status().isForbidden());
+
+        String messageBody = mockMvc.perform(post(messagesPath).header(HttpHeaders.AUTHORIZATION, memberHeader)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"Hello\",\"authorId\":%d}".formatted(ownerId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.authorId").value(memberId))
+                .andReturn().getResponse().getContentAsString();
+        long messageId = ((Number) JsonPath.read(messageBody, "$.id")).longValue();
+        String messagePath = messagesPath + "/" + messageId;
+        mockMvc.perform(get(messagePath).header(HttpHeaders.AUTHORIZATION, ownerHeader)).andExpect(status().isOk());
+        mockMvc.perform(put(messagePath).header(HttpHeaders.AUTHORIZATION, ownerHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"stolen\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(messagePath).header(HttpHeaders.AUTHORIZATION, ownerHeader))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put(messagePath).header(HttpHeaders.AUTHORIZATION, memberHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"Edited\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete(serverPath + "/members/" + memberId).header(HttpHeaders.AUTHORIZATION, memberHeader))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get(messagesPath).header(HttpHeaders.AUTHORIZATION, memberHeader))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(messagesPath).header(HttpHeaders.AUTHORIZATION, memberHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"After leaving\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(messagePath).header(HttpHeaders.AUTHORIZATION, memberHeader))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(serverPath + "/members/" + ownerId).header(HttpHeaders.AUTHORIZATION, ownerHeader))
+                .andExpect(status().isOk());
     }
 
     private String registerUser() throws Exception {

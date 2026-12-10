@@ -1,5 +1,6 @@
 package com.alfha.discord_clone.message;
 
+import com.alfha.discord_clone.auth.AccessRules;
 import com.alfha.discord_clone.channel.Channel;
 import com.alfha.discord_clone.channel.ChannelNotFoundException;
 import com.alfha.discord_clone.channel.ChannelRepository;
@@ -9,6 +10,7 @@ import com.alfha.discord_clone.user.UserRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,15 +33,18 @@ public class MessageService {
     }
 
     @Transactional
+    @PreAuthorize("@accessRules.isMember(#serverId)")
     public MessageDto createMessage(Long serverId, Long channelId, CreateMessageRequest request) {
         Channel channel = findChannelForUpdate(serverId, channelId);
-        User author = userRepository.findForUpdateById(request.authorId())
-                .orElseThrow(() -> new UserNotFoundException(request.authorId()));
+        Long authorId = AccessRules.currentUserId();
+        User author = userRepository.findForUpdateById(authorId)
+                .orElseThrow(() -> new UserNotFoundException(authorId));
         Instant createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
         return toDto(messageRepository.save(new Message(channel, author, request.content(), createdAt)));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    @PreAuthorize("@accessRules.isMember(#serverId)")
     public MessagePage getMessages(Long serverId, Long channelId, long afterId, int limit) {
         if (!channelRepository.existsByIdAndServerId(channelId, serverId)) {
             throw new ChannelNotFoundException(serverId, channelId);
@@ -52,6 +57,7 @@ public class MessageService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("@accessRules.isMember(#serverId)")
     public MessageDto getMessage(Long serverId, Long channelId, Long messageId) {
         return messageRepository.findByIdAndChannelIdAndChannelServerId(messageId, channelId, serverId)
                 .map(this::toDto)
@@ -59,6 +65,7 @@ public class MessageService {
     }
 
     @Transactional
+    @PreAuthorize("@accessRules.isMessageAuthor(#serverId, #channelId, #messageId)")
     public MessageDto updateMessage(Long serverId, Long channelId, Long messageId, UpdateMessageRequest request) {
         Message message = findMessageForUpdate(serverId, channelId, messageId);
         message.editContent(request.content());
@@ -66,6 +73,7 @@ public class MessageService {
     }
 
     @Transactional
+    @PreAuthorize("@accessRules.isMessageAuthor(#serverId, #channelId, #messageId)")
     public void deleteMessage(Long serverId, Long channelId, Long messageId) {
         messageRepository.delete(findMessageForUpdate(serverId, channelId, messageId));
     }

@@ -1,10 +1,12 @@
 package com.alfha.discord_clone.user;
 
+import com.alfha.discord_clone.auth.AccessRules;
 import com.alfha.discord_clone.message.MessageRepository;
 import com.alfha.discord_clone.server.ServerMemberRepository;
 import com.alfha.discord_clone.server.ServerRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,12 +43,10 @@ public class UserService {
     }
 
     public List<UserDto> getAllUsers() {
-        return userRepository.findAll()
-                .stream()
-                .map(this::toDto)
-                .toList();
+        return List.of(getUserById(AccessRules.currentUserId()));
     }
 
+    @PreAuthorize("@accessRules.isSelf(#id)")
     public UserDto getUserById(Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new UserNotFoundException(id));
@@ -54,6 +54,7 @@ public class UserService {
     }
 
     @Transactional
+    @PreAuthorize("@accessRules.isSelf(#id)")
     public UserDto updateUser(Long id, UpdateUserRequest request) {
         User user = findUserForUpdate(id);
         user.setUsername(request.username());
@@ -62,6 +63,7 @@ public class UserService {
     }
 
     @Transactional
+    @PreAuthorize("@accessRules.isSelf(#id)")
     public void deleteUser(Long id) {
         User user = findUserForUpdate(id);
         if (serverRepository.existsByOwnerId(id)) {

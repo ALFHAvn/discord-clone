@@ -37,7 +37,7 @@ class MessageControllerTest {
 
     @Test
     void createsAMessageAndReturnsItsLocation() throws Exception {
-        when(messageService.createMessage(2L, 3L, new CreateMessageRequest(4L, "Hello!")))
+        when(messageService.createMessage(2L, 3L, new CreateMessageRequest("Hello!")))
                 .thenReturn(new MessageDto(5L, 3L, 4L, "Hello!", CREATED_AT));
 
         mockMvc.perform(post(MESSAGES)

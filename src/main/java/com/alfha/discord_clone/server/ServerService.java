@@ -1,10 +1,11 @@
 package com.alfha.discord_clone.server;
 
+import com.alfha.discord_clone.auth.AccessRules;
 import com.alfha.discord_clone.channel.ChannelRepository;
 import com.alfha.discord_clone.user.User;
 import com.alfha.discord_clone.user.UserNotFoundException;
 import com.alfha.discord_clone.user.UserRepository;
-import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,9 +29,11 @@ public class ServerService {
     }
 
     @Transactional
+    @PreAuthorize("isAuthenticated()")
     public ServerDto createServer(CreateServerRequest request) {
-        User owner = userRepository.findForUpdateById(request.ownerId())
-                .orElseThrow(() -> new UserNotFoundException(request.ownerId()));
+        Long ownerId = AccessRules.currentUserId();
+        User owner = userRepository.findForUpdateById(ownerId)
+                .orElseThrow(() -> new UserNotFoundException(ownerId));
         Server server = serverRepository.save(new Server(request.name(), owner));
         serverMemberRepository.save(new ServerMember(server, owner));
         return toDto(server);
@@ -38,13 +41,14 @@ public class ServerService {
 
     @Transactional(readOnly = true)
     public List<ServerDto> getAllServers() {
-        return serverRepository.findAll(Sort.by("id"))
+        return serverRepository.findJoinedServers(AccessRules.currentUserId())
                 .stream()
                 .map(this::toDto)
                 .toList();
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("@accessRules.isMember(#id)")
     public ServerDto getServerById(Long id) {
         return serverRepository.findById(id)
                 .map(this::toDto)
@@ -52,6 +56,7 @@ public class ServerService {
     }
 
     @Transactional
+    @PreAuthorize("@accessRules.isOwner(#id)")
     public ServerDto updateServer(Long id, UpdateServerRequest request) {
         Server server = findServerForUpdate(id);
         server.rename(request.name());
@@ -59,6 +64,7 @@ public class ServerService {
     }
 
     @Transactional
+    @PreAuthorize("@accessRules.isOwner(#id)")
     public void deleteServer(Long id) {
         Server server = findServerForUpdate(id);
         if (channelRepository.existsByServerId(id)) {
@@ -69,6 +75,7 @@ public class ServerService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    @PreAuthorize("@accessRules.isMember(#serverId)")
     public List<ServerMemberDto> getMembers(Long serverId) {
         if (!serverRepository.existsById(serverId)) {
             throw new ServerNotFoundException(serverId);
@@ -80,6 +87,7 @@ public class ServerService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("@accessRules.isMember(#serverId)")
     public ServerMemberDto getMember(Long serverId, Long userId) {
         return serverMemberRepository.findByServerIdAndUserId(serverId, userId)
                 .map(this::toMemberDto)
@@ -87,6 +95,7 @@ public class ServerService {
     }
 
     @Transactional
+    @PreAuthorize("@accessRules.isOwner(#serverId)")
     public ServerMemberDto addMember(Long serverId, Long userId) {
         Server server = findServerForUpdate(serverId);
         User user = userRepository.findForUpdateById(userId)
@@ -98,6 +107,7 @@ public class ServerService {
     }
 
     @Transactional
+    @PreAuthorize("@accessRules.isOwner(#serverId) or @accessRules.isSelf(#userId)")
     public void removeMember(Long serverId, Long userId) {
         Server server = findServerForUpdate(serverId);
         if (server.getOwner().getId().equals(userId)) {

@@ -5,6 +5,7 @@ import com.alfha.discord_clone.server.Server;
 import com.alfha.discord_clone.server.ServerNotFoundException;
 import com.alfha.discord_clone.server.ServerRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,7 @@ public class ChannelService {
     }
 
     @Transactional
+    @PreAuthorize("@accessRules.isOwner(#serverId)")
     public ChannelDto createChannel(Long serverId, CreateChannelRequest request) {
         Server server = serverRepository.findForUpdateById(serverId)
                 .orElseThrow(() -> new ServerNotFoundException(serverId));
@@ -32,6 +34,7 @@ public class ChannelService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    @PreAuthorize("@accessRules.isMember(#serverId)")
     public List<ChannelDto> getChannels(Long serverId) {
         if (!serverRepository.existsById(serverId)) {
             throw new ServerNotFoundException(serverId);
@@ -42,6 +45,7 @@ public class ChannelService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("@accessRules.isMember(#serverId)")
     public ChannelDto getChannel(Long serverId, Long channelId) {
         return channelRepository.findByIdAndServerId(channelId, serverId)
                 .map(this::toDto)
@@ -49,6 +53,7 @@ public class ChannelService {
     }
 
     @Transactional
+    @PreAuthorize("@accessRules.isOwner(#serverId)")
     public ChannelDto updateChannel(Long serverId, Long channelId, UpdateChannelRequest request) {
         Channel channel = findChannelForUpdate(serverId, channelId);
         channel.rename(request.name());
@@ -56,6 +61,7 @@ public class ChannelService {
     }
 
     @Transactional
+    @PreAuthorize("@accessRules.isOwner(#serverId)")
     public void deleteChannel(Long serverId, Long channelId) {
         Channel channel = findChannelForUpdate(serverId, channelId);
         if (messageRepository.existsByChannelId(channelId)) {

@@ -40,7 +40,7 @@ class ServerControllerTest {
 
     @Test
     void createsAServerAndReturnsItsLocation() throws Exception {
-        when(serverService.createServer(new CreateServerRequest("Study Group", 1L)))
+        when(serverService.createServer(new CreateServerRequest("Study Group")))
                 .thenReturn(new ServerDto(2L, "Study Group", 1L));
 
         mockMvc.perform(post("/api/servers")
@@ -66,7 +66,7 @@ class ServerControllerTest {
 
     @Test
     void returnsNotFoundWhenTheOwnerDoesNotExist() throws Exception {
-        when(serverService.createServer(new CreateServerRequest("Study Group", 1L)))
+        when(serverService.createServer(new CreateServerRequest("Study Group")))
                 .thenThrow(new UserNotFoundException(1L));
 
         mockMvc.perform(post("/api/servers")

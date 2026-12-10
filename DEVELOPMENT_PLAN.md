@@ -60,8 +60,8 @@ Server deletion removes memberships in the same transaction. If the server still
 - [x] Add `org.springframework.security:spring-security-crypto` and hash new account passwords with BCrypt in the existing user creation flow. Live PostgreSQL checks verified that two accounts with the same password get different hashes, both hashes accept the correct password and reject an incorrect one, and API responses omit credentials.
 - [x] Start authentication testing with a fresh development database. Existing data is disposable. Use the [separate database setup in the README](README.md#use-a-fresh-database-for-authentication-testing).
 - [x] Add registration and login with Spring Security and JWT. Registration reuses BCrypt user creation, and login issues a 15-minute bearer token. Tests against fresh PostgreSQL verified registration, valid login, and `401` for invalid credentials, missing or invalid tokens, expired tokens, and tokens for deleted accounts.
-- [ ] Use the authenticated user as the actor for protected operations. Check server membership for channel and message access, and enforce ownership for edits or deletes where appropriate. Review which user fields should be visible to other accounts.
-- [ ] Verify access rules with two accounts. Use `403` when an authenticated account lacks permission.
+- [x] Derive server ownership and message authorship from the authenticated account. Limit profile access to that account, list only joined servers, require membership for channel and message access, and reserve server and channel management for the owner. Members may leave, and message authors may edit or delete their messages while still members. Member responses expose IDs and usernames.
+- [x] Verify access rules with two accounts. Tests against fresh PostgreSQL confirmed `403` for forbidden profile access, owner operations, message edits, and requests after leaving the server. All 35 tests passed at Phase 2 completion.
 
 **Done when** stored account passwords are hashes and protected operations enforce the caller's permissions. Complete this phase before exposing the API publicly.
 

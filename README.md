@@ -90,18 +90,17 @@ Send `DELETE /api/users/{id}` to remove a dummy user. A successful deletion retu
 
 ## Check the Server API
 
-Create a dummy user first. Send `POST /api/servers` with a name and that user's ID as `ownerId`.
+Log in first. Send `POST /api/servers` with a name. The signed-in user becomes the owner and first member.
 
 ```json
 {
-  "name": "Study Group",
-  "ownerId": 1
+  "name": "Study Group"
 }
 ```
 
-Successful creation returns `201 Created` and adds the owner to the server's members. Follow `Location` to fetch the server with `GET /api/servers/{id}`. An invalid creation request returns `400`, and an unknown owner or server ID returns `404`.
+Successful creation returns `201 Created` and adds the owner to the server's members. Follow `Location` to fetch the server with `GET /api/servers/{id}`. An invalid creation request returns `400`, and an unknown server ID returns `404`.
 
-`GET /api/servers` lists servers in ascending ID order. To rename a server, send `PUT /api/servers/{id}` with a JSON body such as `{"name":"Weekend Study Group"}`. The response is `200 OK` with the updated server. A blank name or a name over 255 characters returns `400`.
+`GET /api/servers` lists the signed-in user's joined servers in ascending ID order. To rename a server, send `PUT /api/servers/{id}` with a JSON body such as `{"name":"Weekend Study Group"}`. The response is `200 OK` with the updated server. A blank name or a name over 255 characters returns `400`.
 
 `DELETE /api/servers/{id}` returns `204 No Content` and removes the server's memberships in the same transaction. The users keep their accounts. A server with channels returns `409 Conflict` and keeps its memberships. Renaming or deleting an unknown server ID returns `404`.
 
@@ -126,7 +125,7 @@ Invalid request bodies return `400`. Unknown IDs and channels that belong to a d
 
 ## Check the Message API
 
-Use `/api/servers/{serverId}/channels/{channelId}/messages` as the collection URL. Send a `POST` with `{"authorId":2,"content":"Hello!"}` using an existing user ID. The response is `201 Created` with a `Location` header and a server-generated `createdAt` timestamp.
+Use `/api/servers/{serverId}/channels/{channelId}/messages` as the collection URL. Send a `POST` with `{"content":"Hello!"}`. The signed-in user becomes the author. The response is `201 Created` with a `Location` header and a server-generated `createdAt` timestamp.
 
 - `GET` on the collection returns `messages` in ascending ID order. Use `limit` to set the page size from 1 to 100 (default 20). When `nextAfterId` is present and non-null, send it as `afterId` to fetch the next page.
 - `GET` on `/{messageId}` under the collection fetches one message.
@@ -134,3 +133,20 @@ Use `/api/servers/{serverId}/channels/{channelId}/messages` as the collection UR
 - `DELETE` on `/{messageId}` removes the message and returns `204 No Content`.
 
 Content must contain non-whitespace text and fit within 2,000 characters. Invalid inputs return `400`. Unknown IDs and requests that use the wrong server or channel return `404`.
+
+## Access rules
+
+Authenticated requests that lack permission return `403 Forbidden`.
+
+| Operation | Allowed account |
+| --- | --- |
+| Fetch, update, or delete a user profile | That account's owner |
+| List user profiles | Returns only the signed-in account |
+| Read a server, its members, channels, or messages | A current server member |
+| Rename or delete a server, or manage its channels | The server owner |
+| Add members or remove another member | The server owner |
+| Leave a server | The member leaving, with the owner required to stay |
+| Post a message | A current server member |
+| Edit or delete a message | Its author, while still a server member |
+
+Server creation takes a name, and message creation takes content. Ownership and authorship come from the bearer token. Member lists expose user IDs and usernames. Email is available through the account owner's profile.
