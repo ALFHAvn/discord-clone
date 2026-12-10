@@ -9,6 +9,7 @@ import com.alfha.discord_clone.user.UserNotFoundException;
 import com.alfha.discord_clone.user.UserRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Isolation;
@@ -24,12 +25,14 @@ public class MessageService {
     private final MessageRepository messageRepository;
     private final ChannelRepository channelRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public MessageService(MessageRepository messageRepository, ChannelRepository channelRepository,
-                          UserRepository userRepository) {
+                          UserRepository userRepository, ApplicationEventPublisher eventPublisher) {
         this.messageRepository = messageRepository;
         this.channelRepository = channelRepository;
         this.userRepository = userRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -40,7 +43,9 @@ public class MessageService {
         User author = userRepository.findForUpdateById(authorId)
                 .orElseThrow(() -> new UserNotFoundException(authorId));
         Instant createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        return toDto(messageRepository.save(new Message(channel, author, request.content(), createdAt)));
+        MessageDto saved = toDto(messageRepository.save(new Message(channel, author, request.content(), createdAt)));
+        eventPublisher.publishEvent(new MessageCreated(serverId, saved));
+        return saved;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

@@ -150,3 +150,15 @@ Authenticated requests that lack permission return `403 Forbidden`.
 | Edit or delete a message | Its author, while still a server member |
 
 Server creation takes a name, and message creation takes content. Ownership and authorship come from the bearer token. Member lists expose user IDs and usernames. Email is available through the account owner's profile.
+
+## Real-time chat with STOMP
+
+Connect a STOMP-capable WebSocket client to `ws://localhost:8080/ws`. Include `Authorization: Bearer <accessToken>` as a STOMP `CONNECT` header. The browser WebSocket connection upgrades first, and the server authenticates the STOMP connection using that header.
+
+1. Subscribe to `/topic/servers/{serverId}/channels/{channelId}/messages`.
+2. Send to `/app/servers/{serverId}/channels/{channelId}/messages` with `content-type: application/json` and a body such as `{"content":"Hello!"}`.
+3. Receive a message DTO containing the saved ID, channel ID, author ID, content, and timestamp. Messages created through REST also reach subscribers.
+
+The server saves each message before broadcasting it. Subscribers must be current server members, and their tokens must remain valid. Membership and token validity are checked on delivery as well as on send and subscribe. A forbidden send or subscription produces a STOMP error and closes that connection.
+
+After reconnecting, fetch missed messages through the REST history endpoint using `afterId` from the last saved message you received. The broker runs in the application process, and live delivery is best effort. PostgreSQL holds the persistent history. Real-time events currently cover newly created messages.

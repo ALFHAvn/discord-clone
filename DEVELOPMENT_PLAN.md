@@ -67,8 +67,10 @@ Server deletion removes memberships in the same transaction. If the server still
 
 ## Phase 3 — Real-time chat
 
-- [ ] Add WebSocket messaging with STOMP. Save each accepted message through the same service used by the REST API, then broadcast it to the channel after the database transaction succeeds.
-- [ ] Apply membership checks when clients subscribe and send. Verify delivery with two clients and confirm that the message appears in REST history after reconnecting.
+- [x] Add STOMP over `/ws` using the existing JWT and message service. Messages created through STOMP or REST broadcast to the channel after commit. A rollback test confirmed that an unsaved message never broadcasts.
+- [x] Check membership and channel scope on send and subscribe, and recheck membership and token validity on delivery. Real WebSocket clients verified two-client delivery, history after reconnecting, rejected unauthorized connections and requests, and stopped delivery after membership removal. All 39 tests passed at Phase 3 completion.
+
+The initial broker runs in one application process. Live delivery is best effort, and clients recover missed messages from PostgreSQL through REST history. See the [STOMP connection instructions](README.md#real-time-chat-with-stomp).
 
 **Done when** channel members receive persisted messages and unauthorized clients cannot send or subscribe.
 
