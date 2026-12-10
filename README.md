@@ -2,6 +2,22 @@
 
 A Java and Spring Boot backend for a Discord-like app. The current API provides a health check and endpoints to manage users, servers, text channels, and messages. See [the development plan](DEVELOPMENT_PLAN.md) for the roadmap.
 
+## Run tests
+
+Install JDK 25 and start Docker Desktop with Linux containers enabled. From the repository root, run the full suite.
+
+```powershell
+.\mvnw.cmd test
+```
+
+The integration tests start PostgreSQL 17 containers automatically, configure database connections and a random JWT signing key, and stop the containers after each integration test class. Each class starts with a fresh database. Docker must be available for the integration tests to run. The first run needs network access to download Maven dependencies and Docker images.
+
+The suite checks REST authentication and access rules, real WebSocket clients, JPA relationships, uniqueness and foreign key constraints, and focused controller and service behavior. To run only the controller and Mockito service tests, use the command below.
+
+```powershell
+.\mvnw.cmd '-Dtest=*ControllerTest,UserServiceTest' test
+```
+
 ## Run locally on Windows
 
 Install JDK 25 and PostgreSQL 17, then start PostgreSQL. The app connects to `localhost:5432` using the `discord_clone` database and the `discord_user` role. If you already have that database and role, skip the creation commands below.

@@ -1,5 +1,6 @@
 package com.alfha.discord_clone.chat;
 
+import com.alfha.discord_clone.PostgresIntegrationTest;
 import com.alfha.discord_clone.message.CreateMessageRequest;
 import com.alfha.discord_clone.message.MessageRepository;
 import com.alfha.discord_clone.message.MessageService;
@@ -23,8 +24,6 @@ import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
@@ -36,10 +35,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
@@ -50,7 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class RealTimeChatTests {
+class RealTimeChatTests extends PostgresIntegrationTest {
 
     @LocalServerPort
     private int port;
@@ -76,14 +73,6 @@ class RealTimeChatTests {
     private long channelId;
     private String messagesPath;
     private String topic;
-
-    @DynamicPropertySource
-    static void configureJwtSecret(DynamicPropertyRegistry registry) {
-        byte[] key = new byte[32];
-        new SecureRandom().nextBytes(key);
-        String secret = Base64.getEncoder().encodeToString(key);
-        registry.add("discord.auth.jwt-secret", () -> secret);
-    }
 
     @BeforeEach
     void setUp() throws Exception {

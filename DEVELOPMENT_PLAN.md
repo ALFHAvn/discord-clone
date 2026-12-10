@@ -77,7 +77,7 @@ The initial broker runs in one application process. Live delivery is best effort
 ## Phase 4 — Automated tests
 
 - [x] Keep focused JUnit and Mockito service tests alongside controller validation and response tests. Added coverage for duplicate database errors and deletion guards that preserve server owners, message authors, and their memberships. All six UserService tests passed.
-- [ ] Use PostgreSQL Testcontainers for integration tests that exercise JPA mappings, database constraints, and key request flows. Give tests a disposable database so they can run independently of the developer's local data.
+- [x] Run authentication, access-control, real WebSocket, and persistence integration tests against PostgreSQL Testcontainers. Each integration test class gets a fresh database and generated JWT configuration. Database tests verify message relationships, microsecond timestamps, username and email uniqueness, membership uniqueness, and channel foreign keys. All 48 tests passed with local database and JWT environment variables unset.
 
 **Done when** `.\mvnw.cmd test` verifies the main API and authorization behavior with documented prerequisites.
 

@@ -13,14 +13,10 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -35,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class DiscordCloneApplicationTests {
+class DiscordCloneApplicationTests extends PostgresIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -45,14 +41,6 @@ class DiscordCloneApplicationTests {
 
     @Autowired
     private JwtDecoder jwtDecoder;
-
-    @DynamicPropertySource
-    static void configureJwtSecret(DynamicPropertyRegistry registry) {
-        byte[] key = new byte[32];
-        new SecureRandom().nextBytes(key);
-        String secret = Base64.getEncoder().encodeToString(key);
-        registry.add("discord.auth.jwt-secret", () -> secret);
-    }
 
     @Test
     void requiresAValidTokenForProtectedRequests() throws Exception {
