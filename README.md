@@ -53,6 +53,29 @@ The response should be `Backend is alive!`. Continue with the registration and l
 
 Stop the containers with `docker compose down`. The named PostgreSQL volume keeps the data for the next startup. Keep the database password consistent with the value used when that volume was created. Shell environment variables override values in `.env`.
 
+## Database migrations
+
+Flyway applies versioned SQL files from `src/main/resources/db/migration` at startup. `V1__create_core_schema.sql` creates the core tables, constraints, and indexes on a fresh database. Hibernate then validates the entity mappings against those tables. Add future schema changes in new migration files such as `V2__add_message_field.sql`, preserving migrations that have already run.
+
+An existing database created by the previous version of this project already has the `users`, `servers`, `server_members`, `channels`, and `messages` tables. To keep that database, enable the one-time baseline setting when first starting the Flyway version. A baseline records the existing schema as version 1, so later migrations start at version 2. Use this setting with a database whose schema matches the previous version of this project.
+
+For Docker Compose, run the following commands, wait for the app to start successfully, and check `/health`.
+
+```powershell
+$env:SPRING_FLYWAY_BASELINE_ON_MIGRATE = 'true'
+docker compose up --build -d
+docker compose logs -f app
+```
+
+After startup succeeds, leave the log viewer with Ctrl+C and recreate the app with the normal setting.
+
+```powershell
+Remove-Item Env:SPRING_FLYWAY_BASELINE_ON_MIGRATE
+docker compose up -d
+```
+
+For a local Maven run, set the same environment variable before `.\mvnw.cmd spring-boot:run`. After successful startup, stop the app, remove the variable, and start it again. A fresh database runs V1 automatically. An existing non-empty database without Flyway history requires the explicit baseline setting.
+
 ## Run locally on Windows
 
 Install JDK 25 and PostgreSQL 17, then start PostgreSQL. The app connects to `localhost:5432` using the `discord_clone` database and the `discord_user` role. If you already have that database and role, skip the creation commands below.
