@@ -5,6 +5,7 @@ import com.alfha.discord_clone.message.MessageRepository;
 import com.alfha.discord_clone.server.ServerMemberRepository;
 import com.alfha.discord_clone.server.ServerNotFoundException;
 import com.alfha.discord_clone.server.ServerRepository;
+import com.alfha.discord_clone.server.ServerRole;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
@@ -41,6 +42,11 @@ public class AccessRules {
             throw new ServerNotFoundException(serverId);
         }
         return memberRepository.existsByServerIdAndUserId(serverId, currentUserId());
+    }
+
+    public boolean canModerate(Long serverId) {
+        return isOwner(serverId)
+                || memberRepository.existsByServerIdAndUserIdAndRole(serverId, currentUserId(), ServerRole.MODERATOR);
     }
 
     public boolean isMessageAuthor(Long serverId, Long channelId, Long messageId) {

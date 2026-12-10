@@ -1,7 +1,10 @@
 package com.alfha.discord_clone.server;
 
 import com.alfha.discord_clone.user.User;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -27,6 +30,10 @@ public class ServerMember {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private ServerRole role = ServerRole.MEMBER;
+
     protected ServerMember() {
     }
 
@@ -37,5 +44,13 @@ public class ServerMember {
 
     public User getUser() {
         return user;
+    }
+
+    public ServerRole getRole() {
+        return role;
+    }
+
+    public void changeRole(ServerRole role) {
+        this.role = role;
     }
 }

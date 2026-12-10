@@ -208,9 +208,13 @@ Deleting a user who owns a server or has authored messages returns `409 Conflict
 
 ### Manage server members
 
-Use `GET /api/servers/{serverId}/members` to list members by user ID. To add an existing user, send `POST /api/servers/{serverId}/members` with a JSON body such as `{"userId":2}`. The response is `201 Created`, and its `Location` header points to `GET /api/servers/{serverId}/members/{userId}`. Member responses contain the user ID and username.
+Use `GET /api/servers/{serverId}/members` to list members by user ID. To add an existing user, send `POST /api/servers/{serverId}/members` with a JSON body such as `{"userId":2}`. The response is `201 Created`, and its `Location` header points to `GET /api/servers/{serverId}/members/{userId}`. Member responses contain the user ID, username, and role.
 
 Send `DELETE /api/servers/{serverId}/members/{userId}` to remove a member and receive `204 No Content`. Unknown servers, users, or memberships return `404` when referenced. An invalid add request returns `400`. Adding a duplicate or trying to remove the owner returns `409`.
+
+The server owner can promote another member with `PUT /api/servers/{serverId}/members/{userId}/role` and `{"role":"MODERATOR"}`. Use `{"role":"MEMBER"}` to demote them. Successful changes return `200` with the updated membership. Invalid roles return `400`, and an unknown membership returns `404`.
+
+Memberships start as `MEMBER`. Server ownership supplies owner permissions independently of that role, and trying to change the owner's role returns `409`. A moderator can manage channels and remove messages in that server. Role changes take effect on subsequent requests using the existing JWT. Flyway V2 assigns `MEMBER` to existing memberships.
 
 ## Check the Channel API
 
@@ -243,11 +247,14 @@ Authenticated requests that lack permission return `403 Forbidden`.
 | Fetch, update, or delete a user profile | That account's owner |
 | List user profiles | Returns only the signed-in account |
 | Read a server, its members, channels, or messages | A current server member |
-| Rename or delete a server, or manage its channels | The server owner |
+| Rename or delete a server | The server owner |
+| Create, rename, or delete channels | The server owner or a moderator in that server |
 | Add members or remove another member | The server owner |
+| Change another member's role | The server owner |
 | Leave a server | The member leaving, with the owner required to stay |
 | Post a message | A current server member |
-| Edit or delete a message | Its author, while still a server member |
+| Edit a message | Its author, while still a server member |
+| Delete a message | Its author while still a member, or the server owner or a moderator |
 
 Server creation takes a name, and message creation takes content. Ownership and authorship come from the bearer token. Member lists expose user IDs and usernames. Email is available through the account owner's profile.
 

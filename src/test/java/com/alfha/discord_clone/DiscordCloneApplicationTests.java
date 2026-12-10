@@ -167,8 +167,6 @@ class DiscordCloneApplicationTests extends PostgresIntegrationTest {
         mockMvc.perform(put(messagePath).header(HttpHeaders.AUTHORIZATION, ownerHeader)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"stolen\"}"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(delete(messagePath).header(HttpHeaders.AUTHORIZATION, ownerHeader))
-                .andExpect(status().isForbidden());
         mockMvc.perform(put(messagePath).header(HttpHeaders.AUTHORIZATION, memberHeader)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"Edited\"}"))
                 .andExpect(status().isOk());
@@ -184,6 +182,98 @@ class DiscordCloneApplicationTests extends PostgresIntegrationTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(get(serverPath + "/members/" + ownerId).header(HttpHeaders.AUTHORIZATION, ownerHeader))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void grantsScopedModeratorPermissionsAndRevokesThemWithoutANewToken() throws Exception {
+        String ownerToken = login(registerUser());
+        String moderatorToken = login(registerUser());
+        String authorToken = login(registerUser());
+        String ownerHeader = "Bearer " + ownerToken;
+        String moderatorHeader = "Bearer " + moderatorToken;
+        String authorHeader = "Bearer " + authorToken;
+        long ownerId = Long.parseLong(jwtDecoder.decode(ownerToken).getSubject());
+        long moderatorId = Long.parseLong(jwtDecoder.decode(moderatorToken).getSubject());
+        long authorId = Long.parseLong(jwtDecoder.decode(authorToken).getSubject());
+        String serverBody = mockMvc.perform(post("/api/servers").header(HttpHeaders.AUTHORIZATION, ownerHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Moderated Group\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long serverId = ((Number) JsonPath.read(serverBody, "$.id")).longValue();
+        String serverPath = "/api/servers/" + serverId;
+        for (long userId : new long[]{moderatorId, authorId}) {
+            mockMvc.perform(post(serverPath + "/members").header(HttpHeaders.AUTHORIZATION, ownerHeader)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":%d}".formatted(userId)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.role").value("MEMBER"));
+        }
+        String rolePath = serverPath + "/members/" + moderatorId + "/role";
+        mockMvc.perform(post(serverPath + "/channels").header(HttpHeaders.AUTHORIZATION, moderatorHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"general\",\"type\":\"TEXT\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put(rolePath).header(HttpHeaders.AUTHORIZATION, moderatorHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"MODERATOR\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put(rolePath).header(HttpHeaders.AUTHORIZATION, ownerHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"MODERATOR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("MODERATOR"));
+        String channelBody = mockMvc.perform(post(serverPath + "/channels").header(HttpHeaders.AUTHORIZATION, moderatorHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"general\",\"type\":\"TEXT\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long channelId = ((Number) JsonPath.read(channelBody, "$.id")).longValue();
+        String channelPath = serverPath + "/channels/" + channelId;
+        mockMvc.perform(put(channelPath).header(HttpHeaders.AUTHORIZATION, moderatorHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"moderated\"}"))
+                .andExpect(status().isOk());
+        String messageBody = mockMvc.perform(post(channelPath + "/messages").header(HttpHeaders.AUTHORIZATION, authorHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"Moderate this message\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String messagePath = channelPath + "/messages/" + ((Number) JsonPath.read(messageBody, "$.id")).longValue();
+        mockMvc.perform(put(messagePath).header(HttpHeaders.AUTHORIZATION, moderatorHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"Changed by moderator\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(messagePath).header(HttpHeaders.AUTHORIZATION, moderatorHeader))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(put(serverPath).header(HttpHeaders.AUTHORIZATION, moderatorHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Changed\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(serverPath).header(HttpHeaders.AUTHORIZATION, moderatorHeader))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(serverPath + "/members/" + authorId).header(HttpHeaders.AUTHORIZATION, moderatorHeader))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put(rolePath).header(HttpHeaders.AUTHORIZATION, moderatorHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"MEMBER\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(channelPath).header(HttpHeaders.AUTHORIZATION, moderatorHeader))
+                .andExpect(status().isNoContent());
+
+        String otherServerBody = mockMvc.perform(post("/api/servers").header(HttpHeaders.AUTHORIZATION, authorHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Other Group\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long otherServerId = ((Number) JsonPath.read(otherServerBody, "$.id")).longValue();
+        String otherServerPath = "/api/servers/" + otherServerId;
+        mockMvc.perform(post(otherServerPath + "/members").header(HttpHeaders.AUTHORIZATION, authorHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":%d}".formatted(moderatorId)))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post(otherServerPath + "/channels").header(HttpHeaders.AUTHORIZATION, moderatorHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"wrong-server\",\"type\":\"TEXT\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put(rolePath).header(HttpHeaders.AUTHORIZATION, ownerHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"MEMBER\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post(serverPath + "/channels").header(HttpHeaders.AUTHORIZATION, moderatorHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"after-demotion\",\"type\":\"TEXT\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put(serverPath + "/members/" + ownerId + "/role").header(HttpHeaders.AUTHORIZATION, ownerHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"MODERATOR\"}"))
+                .andExpect(status().isConflict());
+        mockMvc.perform(put(rolePath).header(HttpHeaders.AUTHORIZATION, ownerHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put(serverPath + "/members/" + Long.MAX_VALUE + "/role").header(HttpHeaders.AUTHORIZATION, ownerHeader)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"MODERATOR\"}"))
+                .andExpect(status().isNotFound());
     }
 
     private String registerUser() throws Exception {

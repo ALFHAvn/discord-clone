@@ -109,7 +109,7 @@ class ServerControllerTest {
 
     @Test
     void addsAMemberAndReturnsItsLocation() throws Exception {
-        when(serverService.addMember(2L, 3L)).thenReturn(new ServerMemberDto(3L, "study-member"));
+        when(serverService.addMember(2L, 3L)).thenReturn(new ServerMemberDto(3L, "study-member", ServerRole.MEMBER));
 
         mockMvc.perform(post("/api/servers/2/members")
                         .contentType(MediaType.APPLICATION_JSON)

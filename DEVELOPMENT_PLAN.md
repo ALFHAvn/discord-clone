@@ -97,7 +97,7 @@ The initial broker runs in one application process. Live delivery is best effort
 
 ## Phase 7 — Stretch work
 
-- [ ] Pick one feature with a clear use case, such as Redis-backed presence, Redis pub/sub for multiple app instances, Kafka message events, or server roles and permissions. Give it its own verification steps before starting another.
+- [ ] Add server moderator roles. Owners assign `MEMBER` or `MODERATOR` to other members. Moderators manage channels and delete messages, while owners manage the server, memberships, and roles. Verify migration of existing memberships, blocked self-promotion, owner protection, moderator permissions, and demotion with the same JWT before completing this feature.
 
 ## How to work through the plan
 

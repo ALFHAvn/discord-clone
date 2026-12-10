@@ -78,7 +78,7 @@ public class MessageService {
     }
 
     @Transactional
-    @PreAuthorize("@accessRules.isMessageAuthor(#serverId, #channelId, #messageId)")
+    @PreAuthorize("@accessRules.canModerate(#serverId) or @accessRules.isMessageAuthor(#serverId, #channelId, #messageId)")
     public void deleteMessage(Long serverId, Long channelId, Long messageId) {
         messageRepository.delete(findMessageForUpdate(serverId, channelId, messageId));
     }

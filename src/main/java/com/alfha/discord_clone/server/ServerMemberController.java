@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,5 +50,11 @@ public class ServerMemberController {
     public ResponseEntity<Void> removeMember(@PathVariable Long serverId, @PathVariable Long userId) {
         serverService.removeMember(serverId, userId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{userId}/role")
+    public ResponseEntity<ServerMemberDto> updateMemberRole(@PathVariable Long serverId, @PathVariable Long userId,
+                                                            @Valid @RequestBody UpdateServerRoleRequest request) {
+        return ResponseEntity.ok(serverService.updateMemberRole(serverId, userId, request));
     }
 }

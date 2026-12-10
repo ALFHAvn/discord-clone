@@ -5,6 +5,7 @@ import com.alfha.discord_clone.channel.ChannelType;
 import com.alfha.discord_clone.message.Message;
 import com.alfha.discord_clone.server.Server;
 import com.alfha.discord_clone.server.ServerMember;
+import com.alfha.discord_clone.server.ServerRole;
 import com.alfha.discord_clone.user.User;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
@@ -31,9 +32,9 @@ class FlywayMigrationTests {
     void migratesAFreshSchemaOnceAndPassesHibernateValidation() {
         Flyway flyway = configureFlyway("fresh_schema", false);
 
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
         assertThat(flyway.migrate().migrationsExecuted).isZero();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("1");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2");
         try (SessionFactory ignored = configureHibernate("fresh_schema", "validate")) {
             assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
         }
@@ -62,14 +63,20 @@ class FlywayMigrationTests {
             messageId = message.getId();
         }
 
+        // Reproduce the schema used before roles were introduced.
+        try (var connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             var statement = connection.createStatement()) {
+            statement.execute("ALTER TABLE existing_schema.server_members DROP COLUMN role");
+        }
+
         Flyway defaultFlyway = configureFlyway("existing_schema", false);
         assertThatThrownBy(defaultFlyway::migrate)
                 .isInstanceOf(FlywayException.class)
                 .hasMessageContaining("non-empty schema");
 
         Flyway baseline = configureFlyway("existing_schema", true);
-        assertThat(baseline.migrate().migrationsExecuted).isZero();
-        assertThat(baseline.info().current().getType().toString()).isEqualTo("BASELINE");
+        assertThat(baseline.migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(baseline.info().current().getVersion().getVersion()).isEqualTo("2");
         assertThat(defaultFlyway.migrate().migrationsExecuted).isZero();
 
         try (SessionFactory factory = configureHibernate("existing_schema", "validate");
@@ -78,6 +85,8 @@ class FlywayMigrationTests {
             assertThat(message.getContent()).isEqualTo("Existing history");
             assertThat(message.getAuthor().getUsername()).isEqualTo("existing-user");
             assertThat(message.getChannel().getServer().getName()).isEqualTo("Existing Group");
+            assertThat(session.createSelectionQuery("from ServerMember", ServerMember.class).getSingleResult().getRole())
+                    .isEqualTo(ServerRole.MEMBER);
         }
     }
 

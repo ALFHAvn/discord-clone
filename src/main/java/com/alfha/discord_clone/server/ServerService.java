@@ -123,12 +123,25 @@ public class ServerService {
                 .orElseThrow(() -> new ServerNotFoundException(id));
     }
 
+    @Transactional
+    @PreAuthorize("@accessRules.isOwner(#serverId)")
+    public ServerMemberDto updateMemberRole(Long serverId, Long userId, UpdateServerRoleRequest request) {
+        Server server = findServerForUpdate(serverId);
+        if (server.getOwner().getId().equals(userId)) {
+            throw new ServerMembershipConflictException("The owner's permissions come from server ownership.");
+        }
+        ServerMember member = serverMemberRepository.findForUpdateByServerIdAndUserId(serverId, userId)
+                .orElseThrow(() -> new ServerMemberNotFoundException(serverId, userId));
+        member.changeRole(request.role());
+        return toMemberDto(member);
+    }
+
     private ServerDto toDto(Server server) {
         return new ServerDto(server.getId(), server.getName(), server.getOwner().getId());
     }
 
     private ServerMemberDto toMemberDto(ServerMember member) {
         User user = member.getUser();
-        return new ServerMemberDto(user.getId(), user.getUsername());
+        return new ServerMemberDto(user.getId(), user.getUsername(), member.getRole());
     }
 }

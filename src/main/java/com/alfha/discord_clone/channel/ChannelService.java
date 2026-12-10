@@ -26,7 +26,7 @@ public class ChannelService {
     }
 
     @Transactional
-    @PreAuthorize("@accessRules.isOwner(#serverId)")
+    @PreAuthorize("@accessRules.canModerate(#serverId)")
     public ChannelDto createChannel(Long serverId, CreateChannelRequest request) {
         Server server = serverRepository.findForUpdateById(serverId)
                 .orElseThrow(() -> new ServerNotFoundException(serverId));
@@ -53,7 +53,7 @@ public class ChannelService {
     }
 
     @Transactional
-    @PreAuthorize("@accessRules.isOwner(#serverId)")
+    @PreAuthorize("@accessRules.canModerate(#serverId)")
     public ChannelDto updateChannel(Long serverId, Long channelId, UpdateChannelRequest request) {
         Channel channel = findChannelForUpdate(serverId, channelId);
         channel.rename(request.name());
@@ -61,7 +61,7 @@ public class ChannelService {
     }
 
     @Transactional
-    @PreAuthorize("@accessRules.isOwner(#serverId)")
+    @PreAuthorize("@accessRules.canModerate(#serverId)")
     public void deleteChannel(Long serverId, Long channelId) {
         Channel channel = findChannelForUpdate(serverId, channelId);
         if (messageRepository.existsByChannelId(channelId)) {
